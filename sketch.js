@@ -6,6 +6,160 @@ const COLORS = [
 ];
 const COIN_COLOR = { name: "Yellow", hex: "#facc15" };
 
+const TRASH_DATA = {
+  landfill: {
+    snackPlastic: {
+      items: [
+        {
+          name: "item1",
+          img: "assets/item1.png"
+        },
+        {
+          name: "item2",
+          img: "assets/item2.png"
+        }
+      ],
+      desc: "",
+
+    },
+    singleUse: {
+      items: {
+
+      },
+      desc: "",
+    },
+    ceramics: {
+      items: {
+
+      },
+      desc: "",
+    },
+    sanitaryWaste: {
+      items: {
+
+      },
+      desc: "",
+    }
+  },
+
+  recycle: {
+    plasticMetal: {
+      items: {
+
+      },
+      desc: "",
+    },
+    paperCardboard: {
+      items: {
+
+      },
+      desc: "",
+    },
+    glass: {
+      items: {
+
+      },
+      desc: "",
+    },
+    aluminum: {
+      items: {
+
+      },
+      desc: "",
+    }
+  },
+
+  compost: {
+    foodScraps: {
+      items: {
+
+      },
+      desc: "",
+    },
+    foodPaper: {
+      items: {
+
+      },
+      desc: "",
+    },
+    bones: {
+      items: {
+
+      },
+      desc: "",
+    },
+    yardWaste: {
+      items: {
+
+      },
+      desc: "",
+    }
+  },
+
+  hazard: {
+    batteries: {
+      items: {
+
+      },
+      desc: "",
+    },
+    electronics: {
+      items: {
+
+      },
+      desc: "",
+    },
+    flamLiqs: {
+      items: {
+
+      },
+      desc: "",
+    },
+    flamSolids: {
+      items: {
+
+      },
+      desc: "",
+    },
+    corrosives: {
+      items: {
+
+      },
+      desc: "",
+    },
+    toxicChemicals: {
+      items: {
+
+      },
+      desc: "",
+    },
+    reactiveChemicals: {
+      items: {
+
+      },
+      desc: "",
+    },
+    pressurizedConts: {
+      items: {
+
+      },
+      desc: "",
+    },
+    autoFluids: {
+      items: {
+
+      },
+      desc: "",
+    },
+    medicineBeauty: {
+      items: {
+
+      },
+      desc: "",
+    }
+  }
+}
+
 const TARGET_SIZE = 200;
 const ORB_SIZE = 44;
 const CENTER_MISS_RADIUS = 26;
