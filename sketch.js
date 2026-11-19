@@ -162,7 +162,11 @@ const TRASH_DATA = {
 
 const TARGET_SIZE = 200;
 const ORB_SIZE = 44;
-const CENTER_MISS_RADIUS = 26;
+let MAX_ORBS_ON_SCREEN = 15;
+let CENTER_KILL_RADIUS = 52;
+const INITIAL_SPAWN_INTERVAL = 3600;
+const MIN_SPAWN_INTERVAL = 280;
+const SPAWN_RAMP_DURATION = 120000;
 
 let orbs = [];
 let score = 0;
@@ -176,14 +180,14 @@ let draggedOrb = null;
 let dragOffsetX = 0;
 let dragOffsetY = 0;
 let canvasSize = 720;
+let stage2Timer = 12000;
+let stage3Timer = 26000;
 
 function setup() {
   canvasSize = max(280, min(720, windowWidth - 32, windowHeight - 32));
   const gameCanvas = createCanvas(canvasSize, canvasSize);
   gameCanvas.elt.setAttribute("aria-label", "Color sorting game");
   textFont("Arial");
-  highScore = loadHighScore();
-  coins = loadCoins();
 }
 
 function draw() {
@@ -239,19 +243,10 @@ function drawHud() {
 }
 
 function drawTargets() {
-  const pad = 20;
-  const s = min(TARGET_SIZE, width * 0.44);
-  const targets = [
-    { x: pad, y: pad + 58, color: COLORS[0] },
-    { x: width - pad - s, y: pad + 58, color: COLORS[1] },
-    { x: pad, y: height - pad - s, color: COLORS[2] },
-    { x: width - pad - s, y: height - pad - s, color: COLORS[3] },
-  ];
-
-  for (const target of targets) {
+  for (const target of getTargets()) {
     noStroke();
     fill(target.color.hex);
-    rect(target.x, target.y, s, s);
+    rect(target.x, target.y, target.size, target.size);
   }
 }
 
@@ -259,10 +254,11 @@ function updateGame() {
   const now = millis();
   const elapsed = now - gameStartedAt;
 
-  const spawnInterval = max(140, 1800 * pow(0.55, elapsed / 35000));
+  const spawnInterval = getSpawnInterval(elapsed);
   if (now - lastSpawnAt >= spawnInterval) {
     const spawnCount = min(12, 1 + floor(elapsed / 45000));
-    for (let i = 0; i < spawnCount; i++) {
+    const availableSlots = max(0, MAX_ORBS_ON_SCREEN - orbs.length);
+    for (let i = 0; i < min(spawnCount, availableSlots); i++) {
       spawnOrb(elapsed);
     }
     lastSpawnAt = now;
@@ -272,40 +268,104 @@ function updateGame() {
     const orb = orbs[i];
     if (orb === draggedOrb) continue;
 
-    const dx = orb.targetX - orb.x;
-    const dy = orb.targetY - orb.y;
-    const distance = sqrt(dx * dx + dy * dy);
-    if (distance > 1) {
-      const step = min(distance, 30 * (deltaTime / 1000));
-      orb.x += (dx / distance) * step;
-      orb.y += (dy / distance) * step;
-    }
+    let remainingDistance = 30 * (deltaTime / 1000);
+    while (remainingDistance > 0 && orb.waypoints.length > 0) {
+      const waypoint = orb.waypoints[0];
+      const dx = waypoint.x - orb.x;
+      const dy = waypoint.y - orb.y;
+      const distance = sqrt(dx * dx + dy * dy);
+      const step = min(distance, remainingDistance);
+      const previousX = orb.x;
+      const previousY = orb.y;
 
-    if (dist(orb.x, orb.y, width / 2, height / 2) <= CENTER_MISS_RADIUS) {
-      loseLife(i);
-      if (gameState !== "playing") return;
+      if (distance > 0) {
+        orb.x += (dx / distance) * step;
+        orb.y += (dy / distance) * step;
+      }
+      remainingDistance -= step;
+
+      if (distance <= step) {
+        orb.x = waypoint.x;
+        orb.y = waypoint.y;
+        orb.waypoints.shift();
+      }
+
+      if (segmentTouchesCenter(previousX, previousY, orb.x, orb.y)) {
+        loseLife(i);
+        if (gameState !== "playing") return;
+        break;
+      }
     }
   }
 }
 
 function spawnOrb(elapsed) {
-  const edge = min(105, width * 0.17);
-  const lanes = [{ x: width / 2, y: edge }];
-  if (elapsed >= 12000) lanes.push({ x: width / 2, y: height - edge });
-  if (elapsed >= 26000) {
-    lanes.push({ x: edge, y: height / 2 });
-    lanes.push({ x: width - edge, y: height / 2 });
-  }
+  const inset = ORB_SIZE / 2;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const topLaneY = max(100, ORB_SIZE + 56);
+  const bottomLaneY = height - inset;
+  const corners = [
+    {
+      x: inset,
+      y: topLaneY,
+      routes: [
+        [{ x: centerX, y: topLaneY }, { x: centerX, y: centerY }],
+        [{ x: inset, y: centerY }, { x: centerX, y: centerY }],
+      ],
+    },
+    {
+      x: width - inset,
+      y: topLaneY,
+      routes: [
+        [{ x: centerX, y: topLaneY }, { x: centerX, y: centerY }],
+        [{ x: width - inset, y: centerY }, { x: centerX, y: centerY }],
+      ],
+    },
+    {
+      x: width - inset,
+      y: bottomLaneY,
+      routes: [
+        [{ x: centerX, y: bottomLaneY }, { x: centerX, y: centerY }],
+        [{ x: width - inset, y: centerY }, { x: centerX, y: centerY }],
+      ],
+    },
+    {
+      x: inset,
+      y: bottomLaneY,
+      routes: [
+        [{ x: centerX, y: bottomLaneY }, { x: centerX, y: centerY }],
+        [{ x: inset, y: centerY }, { x: centerX, y: centerY }],
+      ],
+    },
+  ];
 
-  const lane = random(lanes);
+  const activeCorners = [corners[0]];
+  if (elapsed >= stage2Timer) activeCorners.push(corners[2]);
+  if (elapsed >= stage3Timer) activeCorners.push(corners[1], corners[3]);
+
+  const corner = random(activeCorners);
   const c = random([...COLORS, COIN_COLOR]);
   orbs.push({
-    x: lane.x,
-    y: lane.y,
-    targetX: width / 2,
-    targetY: height / 2,
+    x: corner.x,
+    y: corner.y,
+    waypoints: random(corner.routes),
     color: c,
   });
+}
+
+function segmentTouchesCenter(x1, y1, x2, y2) {
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const segmentX = x2 - x1;
+  const segmentY = y2 - y1;
+  const lengthSquared = segmentX * segmentX + segmentY * segmentY;
+  const projection = lengthSquared === 0
+    ? 0
+    : constrain(((centerX - x1) * segmentX + (centerY - y1) * segmentY) / lengthSquared, 0, 1);
+  const closestX = x1 + projection * segmentX;
+  const closestY = y1 + projection * segmentY;
+  return dist(closestX, closestY, centerX, centerY) <= CENTER_KILL_RADIUS;
 }
 
 function drawOrbs() {
@@ -403,17 +463,27 @@ function mouseReleased() {
 }
 
 function targetAt(x, y) {
-  const pad = 20;
-  const s = min(TARGET_SIZE, width * 0.44);
-  const targets = [
-    { x: pad, y: pad + 58, color: COLORS[0] },
-    { x: width - pad - s, y: pad + 58, color: COLORS[1] },
-    { x: pad, y: height - pad - s, color: COLORS[2] },
-    { x: width - pad - s, y: height - pad - s, color: COLORS[3] },
-  ];
-  return targets.find((target) =>
-    x >= target.x && x <= target.x + s && y >= target.y && y <= target.y + s
+  return getTargets().find((target) =>
+    x >= target.x && x <= target.x + target.size &&
+    y >= target.y && y <= target.y + target.size
   ) || null;
+}
+
+function getTargets() {
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const size = min(TARGET_SIZE, width * 0.3, (height - 160) / 2);
+  const gap = max(ORB_SIZE / 2 + 8, width * 0.04);
+  const left = centerX - size - gap;
+  const right = centerX + gap;
+  const top = centerY - size - gap;
+  const bottom = centerY + gap;
+  return [
+    { x: left, y: top, size, color: COLORS[0] },
+    { x: right, y: top, size, color: COLORS[1] },
+    { x: left, y: bottom, size, color: COLORS[2] },
+    { x: right, y: bottom, size, color: COLORS[3] },
+  ];
 }
 
 function loseLife(index) {
@@ -439,44 +509,16 @@ function endGame() {
 }
 
 function spawnRateMultiplier(elapsed) {
-  const interval = max(140, 1800 * pow(0.55, elapsed / 35000));
+  const interval = getSpawnInterval(elapsed);
   const count = min(12, 1 + floor(elapsed / 45000));
-  return count * 1800 / interval;
+  return count * INITIAL_SPAWN_INTERVAL / interval;
 }
 
-function loadHighScore() {
-  try {
-    return Number(localStorage.getItem("colorCurrentHighScore")) || 0;
-  } catch (error) {
-    console.warn("Could not load the saved high score.", error);
-    return 0;
-  }
+function getSpawnInterval(elapsed) {
+  const progress = min(1, elapsed / SPAWN_RAMP_DURATION);
+  return INITIAL_SPAWN_INTERVAL - (INITIAL_SPAWN_INTERVAL - MIN_SPAWN_INTERVAL) * progress;
 }
 
-function saveHighScore(value) {
-  try {
-    localStorage.setItem("colorCurrentHighScore", String(value));
-  } catch (error) {
-    console.warn("Could not save the high score.", error);
-  }
-}
-
-function loadCoins() {
-  try {
-    return Number(localStorage.getItem("colorSortCoins")) || 0;
-  } catch (error) {
-    console.warn("Could not load saved coins.", error);
-    return 0;
-  }
-}
-
-function saveCoins(value) {
-  try {
-    localStorage.setItem("colorSortCoins", String(value));
-  } catch (error) {
-    console.warn("Could not save coins.", error);
-  }
-}
 
 function windowResized() {
   canvasSize = max(280, min(720, windowWidth - 32, windowHeight - 32));
