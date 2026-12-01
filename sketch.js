@@ -186,7 +186,7 @@ let stage3Timer = 26000;
 function setup() {
   canvasSize = max(280, min(720, windowWidth - 32, windowHeight - 32));
   const gameCanvas = createCanvas(canvasSize, canvasSize);
-  gameCanvas.elt.setAttribute("aria-label", "Color sorting game");
+  gameCanvas.elt.setAttribute("aria-label", "Clash of Trash");
   textFont("Arial");
 }
 
@@ -213,7 +213,7 @@ function drawHud() {
   textAlign(LEFT, TOP);
   textStyle(BOLD);
   textSize(18);
-  text("COLOR SORT", 20, 18);
+  text("Clash of Trash", 20, 18);
   textStyle(NORMAL);
   fill("#555555");
   textSize(11);
@@ -383,7 +383,7 @@ function drawOverlay(type) {
   textStyle(BOLD);
   fill("#202020");
   textSize(min(28, width * 0.075));
-  text(type === "ready" ? "COLOR SORT" : "GAME OVER", width / 2, height / 2 - 60);
+  text(type === "ready" ? "Clash of Trash" : "GAME OVER", width / 2, height / 2 - 60);
   textStyle(NORMAL);
   fill("#333333");
   textSize(12);
