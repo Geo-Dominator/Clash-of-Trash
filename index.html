@@ -9,7 +9,18 @@
     <script src="https://cdn.jsdelivr.net/npm/p5@2.3.4/lib/p5.js"></script>
   </head>
   <body>
-    <main aria-label="Clash of Trash"></main>
+    <main aria-label="Clash of Trash">
+      <header id="hud" aria-label="Game status">
+        <h1>Clash of Trash</h1>
+        <div id="game-stats">
+          <span>Lives <strong id="lives">5</strong></span>
+          <span>Score <strong id="score">0</strong></span>
+          <span>Best <strong id="best-score">0</strong></span>
+          <span id="speed-stat" hidden>Speed <strong id="speed">x1.0</strong></span>
+        </div>
+      </header>
+      <div id="game" aria-label="Game board"></div>
+    </main>
     <script src="sketch.js"></script>
   </body>
 </html>
